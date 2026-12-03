@@ -1,8 +1,7 @@
-"""IncidentClock web frontend (Flask) for the Phase 3 API.
+"""IncidentClock web frontend (Flask).
 
-Covers what the service implements today: health, create incident, view incident with
-its evidence, and add evidence. Decisions, deadlines, filings and the timeline are left
-out until the API delivers them (Phases 4-5).
+Covers health, incident creation and retrieval, evidence, materiality decisions, and
+corrections. Deadlines, filings, and the timeline remain API-only.
 
 The browser only talks to this app; this app calls the API with X-API-Key. The key
 never reaches the browser, and the API needs no CORS support.
@@ -147,7 +146,10 @@ def create_app(
         return html, status
 
     def render_incident(
-        incident_id: str, form: dict[str, str], errors: dict[str, str], status: int = 200
+        incident_id: str,
+        form: dict[str, Any],
+        errors: dict[str, str],
+        status: int = 200,
     ) -> tuple[str, int]:
         result = call("GET", f"/incidents/{incident_id}")
         if result.status == 404:
@@ -155,7 +157,11 @@ def create_app(
         incident = result.body
         remember(incident["incidentId"], incident["title"])
         html = render_template(
-            "incident.html", incident=incident, form=form, errors=errors, categories=EVIDENCE_CATEGORIES
+            "incident.html",
+            incident=incident,
+            form=form,
+            errors=errors,
+            categories=EVIDENCE_CATEGORIES,
         )
         return html, status
 
@@ -219,6 +225,49 @@ def create_app(
         if result.status == 201:
             flash(f"Added {result.body['evidenceId']}.")
             return redirect(url_for("incident", incident_id=incident_id) + "#evidence")
+        if result.status == 404:
+            return render_template("not_found.html", incident_id=incident_id), 404
+        return render_incident(incident_id, form, field_errors(result), result.status)
+
+    @app.post("/incidents/<incident_id>/decisions")
+    def record_decision(incident_id: str) -> Response | tuple[str, int]:
+        form: dict[str, Any] = submitted_form()
+        form["evidenceIds"] = request.form.getlist("evidenceIds")
+        payload: dict[str, Any] = {
+            "decision": form.get("decision", ""),
+            "decidedBy": form.get("decidedBy", ""),
+            "rationale": form.get("rationale", ""),
+            "evidenceIds": form["evidenceIds"],
+        }
+        problem = add_timestamp(payload, form, "determinedAt")
+        if problem:
+            return render_incident(incident_id, form, problem, 400)
+        result = call("POST", f"/incidents/{incident_id}/decisions", payload)
+        if result.status == 201:
+            flash(f"Decision recorded with status {result.body['status']}.")
+            return redirect(url_for("incident", incident_id=incident_id))
+        if result.status == 404:
+            return render_template("not_found.html", incident_id=incident_id), 404
+        return render_incident(incident_id, form, field_errors(result), result.status)
+
+    @app.post("/incidents/<incident_id>/corrections")
+    def record_correction(incident_id: str) -> Response | tuple[str, int]:
+        form: dict[str, Any] = submitted_form()
+        form["evidenceIds"] = request.form.getlist("evidenceIds")
+        payload: dict[str, Any] = {
+            "decision": form.get("decision", ""),
+            "decidedBy": form.get("decidedBy", ""),
+            "rationale": form.get("rationale", ""),
+            "evidenceIds": form["evidenceIds"],
+            "correctsDecisionId": form.get("correctsDecisionId", ""),
+        }
+        problem = add_timestamp(payload, form, "determinedAt")
+        if problem:
+            return render_incident(incident_id, form, problem, 400)
+        result = call("POST", f"/incidents/{incident_id}/corrections", payload)
+        if result.status == 201:
+            flash(f"Corrected decision recorded with status {result.body['status']}.")
+            return redirect(url_for("incident", incident_id=incident_id))
         if result.status == 404:
             return render_template("not_found.html", incident_id=incident_id), 404
         return render_incident(incident_id, form, field_errors(result), 400)

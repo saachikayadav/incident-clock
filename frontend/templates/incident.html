@@ -16,6 +16,64 @@
   </dl>
 </section>
 
+<section class="card" id="decision">
+  <h2>Materiality decision</h2>
+  {% if incident.currentDecision %}
+    <dl class="meta">
+      <dt>Decision</dt><dd>{{ incident.currentDecision.decision | replace('_', ' ') }}</dd>
+      <dt>Determined</dt><dd>{{ utc_time(incident.currentDecision.determinedAt) }}</dd>
+      <dt>Decided by</dt><dd>{{ incident.currentDecision.decidedBy }}</dd>
+      <dt>Rationale</dt><dd>{{ incident.currentDecision.rationale }}</dd>
+      <dt>Supporting evidence</dt><dd>{{ incident.currentDecision.evidenceIds | join(', ') }}</dd>
+      {% if incident.currentDecision.deadline %}
+        <dt>Filing deadline</dt><dd>{{ incident.currentDecision.deadline }}</dd>
+      {% endif %}
+    </dl>
+    <p class="muted small">Decisions are permanent. Use a correction to supersede this decision.</p>
+  {% else %}
+    <p class="muted">No materiality decision has been recorded.</p>
+  {% endif %}
+
+  {{ form_error(errors) }}
+  {% if incident.evidence and incident.status != 'FILED' %}
+    <form method="post"
+      action="{% if incident.currentDecision %}{{ url_for('record_correction', incident_id=incident.incidentId) }}{% else %}{{ url_for('record_decision', incident_id=incident.incidentId) }}{% endif %}"
+      novalidate>
+      {% if incident.currentDecision %}
+        <input type="hidden" name="correctsDecisionId" value="{{ form.get('correctsDecisionId', incident.currentDecision.decisionId) }}">
+      {% endif %}
+      <label for="decision-value">Decision</label>
+      <select id="decision-value" name="decision" required
+        {% if errors.get('decision') %}aria-invalid="true" aria-describedby="decision-error"{% endif %}>
+        <option value="">Choose…</option>
+        {% for value in ['MATERIAL', 'NOT_MATERIAL'] %}
+          <option value="{{ value }}" {% if form.get('decision') == value %}selected{% endif %}>{{ value | replace('_', ' ') }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error(errors, 'decision') }}
+      {{ datetime_field('determinedAt', 'Determined at', form, errors, 'The time the human reviewer made this decision.') }}
+      {{ text_field('decidedBy', 'Decided by', form, errors, 200) }}
+      {{ text_field('rationale', 'Rationale', form, errors, 5000, multiline=true) }}
+      <label for="decision-evidence">Supporting evidence</label>
+      <select id="decision-evidence" name="evidenceIds" multiple required size="{{ [incident.evidence | length, 4] | min }}"
+        {% if errors.get('evidenceIds') %}aria-invalid="true" aria-describedby="evidenceIds-error"{% endif %}>
+        {% for e in incident.evidence %}
+          <option value="{{ e.evidenceId }}" {% if e.evidenceId in form.get('evidenceIds', []) %}selected{% endif %}>
+            {{ e.evidenceId }} · {{ category_label(e.category) }} · {{ e.summary }}
+          </option>
+        {% endfor %}
+      </select>
+      {{ field_error(errors, 'evidenceIds') }}
+      <p class="hint">Select one or more evidence items supporting this decision.</p>
+      <button type="submit" class="primary">{% if incident.currentDecision %}Correct decision{% else %}Record decision{% endif %}</button>
+    </form>
+  {% elif incident.status == 'FILED' %}
+    <p class="muted">This incident is filed; its decision can no longer be changed.</p>
+  {% else %}
+    <p class="hint">Add at least one evidence item before recording a decision.</p>
+  {% endif %}
+</section>
+
 <div class="grid">
   <section class="card" id="evidence">
     <h2>Evidence</h2>

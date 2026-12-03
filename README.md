@@ -93,9 +93,10 @@ which only creates a role for your macOS user), either create the role once with
 ### Web frontend (Flask)
 
 A server-rendered UI in `frontend/`: create an incident, find one by ID, view it with its
-evidence, and add evidence. Phase 4 operations (decisions, deadline status, filing) are
-not in the UI yet; use the API or `/docs` for them. The Flask app calls the API with the
-key, so the key never reaches the browser and the API needs no CORS.
+evidence, add evidence, record a materiality decision, and correct the current decision.
+Deadline status, filing, and timeline operations remain API-only; use the API or `/docs`
+for those. The Flask app calls the API with the key, so the key never reaches the browser
+and the API needs no CORS.
 
 **Prerequisite:** the API must be running (steps above, or a deployed URL).
 
@@ -225,7 +226,7 @@ events. Bodies and `X-API-Key` are never logged. Every response carries `X-Reque
 - Deadlines are supported for determinations 2023-01-01..2027-12-20 (holiday list range, ISSUE-17).
 - Free plan: 15-minute idle spin-down (~60 s cold start). The free database expires 30 days after
   creation; it expired 2026-11-17, was recreated empty on 2026-11-19, and expires again around 2026-12-19.
-- The web frontend has no decision, correction, deadline, filing or timeline screens, and no login
+- The web frontend has no deadline, filing or timeline screens, and no login
   (anyone with its URL can create incidents).
 - One test session per system; concurrent runs reset each other's data (docs/spec-issues.md ISSUE-12).
 - AC-02's "count unchanged" check cannot run: contract v1.0 has no list operation (ISSUE-01).
