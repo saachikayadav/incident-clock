@@ -1,7 +1,7 @@
 """IncidentClock web frontend (Flask).
 
-Covers health, incident creation and retrieval, evidence, materiality decisions, and
-corrections. Deadlines, filings, and the timeline remain API-only.
+Covers health, incident creation and retrieval, evidence, materiality decisions,
+corrections, and the pending filing deadline. Filing and timeline operations remain API-only.
 
 The browser only talks to this app; this app calls the API with X-API-Key. The key
 never reaches the browser, and the API needs no CORS support.
@@ -156,9 +156,13 @@ def create_app(
             return render_template("not_found.html", incident_id=incident_id), 404
         incident = result.body
         remember(incident["incidentId"], incident["title"])
+        deadline_status = None
+        if incident["status"] == "MATERIAL_PENDING_FILING":
+            deadline_status = call("GET", f"/incidents/{incident_id}/deadline-status").body
         html = render_template(
             "incident.html",
             incident=incident,
+            deadline_status=deadline_status,
             form=form,
             errors=errors,
             categories=EVIDENCE_CATEGORIES,

@@ -74,6 +74,18 @@
   {% endif %}
 </section>
 
+{% if incident.status == 'MATERIAL_PENDING_FILING' and deadline_status %}
+<section class="card" id="deadline">
+  <h2>Filing deadline</h2>
+  <p><strong>{{ deadline_status.deadline }}</strong></p>
+  {% if deadline_status.status == 'PENDING' %}
+    <p>{{ deadline_status.businessDays }} business day{{ '' if deadline_status.businessDays == 1 else 's' }} remaining.</p>
+  {% elif deadline_status.status == 'OVERDUE' %}
+    <p>{{ deadline_status.businessDays }} business day{{ '' if deadline_status.businessDays == 1 else 's' }} overdue.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 <div class="grid">
   <section class="card" id="evidence">
     <h2>Evidence</h2>
