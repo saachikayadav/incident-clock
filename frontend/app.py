@@ -1,7 +1,7 @@
 """IncidentClock web frontend (Flask).
 
 Covers health, incident creation and retrieval, evidence, materiality decisions,
-corrections, and the pending filing deadline. Filing and timeline operations remain API-only.
+corrections, filing deadlines, and recording 8-K filings. The timeline remains API-only.
 
 The browser only talks to this app; this app calls the API with X-API-Key. The key
 never reaches the browser, and the API needs no CORS support.
@@ -150,6 +150,8 @@ def create_app(
         form: dict[str, Any],
         errors: dict[str, str],
         status: int = 200,
+        filing_form: dict[str, str] | None = None,
+        filing_errors: dict[str, str] | None = None,
     ) -> tuple[str, int]:
         result = call("GET", f"/incidents/{incident_id}")
         if result.status == 404:
@@ -166,6 +168,8 @@ def create_app(
             form=form,
             errors=errors,
             categories=EVIDENCE_CATEGORIES,
+            filing_form=filing_form or {},
+            filing_errors=filing_errors or {},
         )
         return html, status
 
@@ -275,6 +279,31 @@ def create_app(
         if result.status == 404:
             return render_template("not_found.html", incident_id=incident_id), 404
         return render_incident(incident_id, form, field_errors(result), 400)
+
+    @app.post("/incidents/<incident_id>/filing")
+    def record_filing(incident_id: str) -> Response | tuple[str, int]:
+        form = submitted_form()
+        payload: dict[str, Any] = {"accessionNumber": form.get("accessionNumber", "")}
+        problem = add_timestamp(payload, form, "filedAt")
+        if problem:
+            return render_incident(incident_id, {}, {}, 400, filing_form=form, filing_errors=problem)
+        result = call("POST", f"/incidents/{incident_id}/filing", payload)
+        if result.status == 201:
+            timeliness = result.body["timeliness"].replace("_", " ").lower()
+            late_days = result.body["businessDaysLate"]
+            suffix = f" ({late_days} business days late)" if late_days else ""
+            flash(f"Filing recorded {timeliness}{suffix}.")
+            return redirect(url_for("incident", incident_id=incident_id))
+        if result.status == 404:
+            return render_template("not_found.html", incident_id=incident_id), 404
+        return render_incident(
+            incident_id,
+            {},
+            {},
+            result.status,
+            filing_form=form,
+            filing_errors=field_errors(result),
+        )
 
     return app
 

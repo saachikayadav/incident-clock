@@ -86,6 +86,35 @@
 </section>
 {% endif %}
 
+{% if incident.filing or incident.status == 'MATERIAL_PENDING_FILING' or filing_errors %}
+<section class="card" id="filing">
+  {% if incident.filing %}
+    <h2>8-K filing recorded</h2>
+    <p><span class="badge status-filed">FILED</span> · Timeliness: <strong>{{ incident.filing.timeliness | replace('_', ' ') }}</strong></p>
+    <dl class="meta">
+      <dt>Filed at</dt><dd>{{ utc_time(incident.filing.filedAt) }}</dd>
+      <dt>SEC accession number</dt><dd>{{ incident.filing.accessionNumber }}</dd>
+      {% if incident.filing.businessDaysLate %}
+        <dt>Business days late</dt><dd>{{ incident.filing.businessDaysLate }}</dd>
+      {% endif %}
+    </dl>
+  {% elif incident.status == 'MATERIAL_PENDING_FILING' %}
+    <h2>Record 8-K filing</h2>
+    <p class="muted small">This records the filing in IncidentClock; it does not submit it to the SEC.</p>
+    {{ form_error(filing_errors) }}
+    <form method="post" action="{{ url_for('record_filing', incident_id=incident.incidentId) }}" novalidate>
+      {{ datetime_field('filedAt', 'Filed at', filing_form, filing_errors, 'The filing time, plus its UTC offset.') }}
+      {{ text_field('accessionNumber', 'SEC accession number', filing_form, filing_errors, 100) }}
+      <button type="submit" class="primary">Record filing</button>
+    </form>
+  {% else %}
+    <h2>Filing</h2>
+    {{ form_error(filing_errors) }}
+    <p class="muted">A filing can’t be recorded in the incident’s current state.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 <div class="grid">
   <section class="card" id="evidence">
     <h2>Evidence</h2>
