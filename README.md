@@ -19,7 +19,7 @@ Deployed services (see `render.yaml`):
 |---|---|---|
 | System | `https://incident-clock.onrender.com` (interactive docs at `/docs`) | Pod contract v1.0 (`openapi/contract.yaml`) + `/test/setup`, `/test/report` (`openapi/system-test-interface.yaml`) |
 | Tester | `https://incident-clock-tester.onrender.com` | `/test/setup`, `/test/run`, `/test/report` (`openapi/tester.yaml`) |
-| Web frontend | `https://incident-clock-frontend.onrender.com` | Browser UI for incidents and evidence (`frontend/`); not part of the pod contract |
+| Web frontend | `https://incident-clock-frontend.onrender.com` | Browser UI for incidents, decisions, filings, and timelines (`frontend/`); not part of the pod contract |
 
 ## Status by requirement
 
@@ -94,9 +94,9 @@ which only creates a role for your macOS user), either create the role once with
 
 A server-rendered UI in `frontend/`: create an incident, find one by ID, view it with its
 evidence, add evidence, record a materiality decision, correct the current decision,
-display deadline status, and record an 8-K filing with its timeliness. Viewing the
-timeline remains API-only; use the API or `/docs` for that. The Flask app calls the API
-with the key, so the key never reaches the browser and the API needs no CORS.
+display deadline status, record an 8-K filing with its timeliness, and view the incident
+timeline. The Flask app calls the API with the key, so the key never reaches the browser
+and the API needs no CORS.
 
 **Prerequisite:** the API must be running (steps above, or a deployed URL).
 

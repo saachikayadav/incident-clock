@@ -1,7 +1,7 @@
 """IncidentClock web frontend (Flask).
 
 Covers health, incident creation and retrieval, evidence, materiality decisions,
-corrections, filing deadlines, and recording 8-K filings. The timeline remains API-only.
+corrections, filing deadlines, recording 8-K filings, and incident timelines.
 
 The browser only talks to this app; this app calls the API with X-API-Key. The key
 never reaches the browser, and the API needs no CORS support.
@@ -217,6 +217,27 @@ def create_app(
     @app.get("/incidents/<incident_id>")
     def incident(incident_id: str) -> tuple[str, int]:
         return render_incident(incident_id, {}, {})
+
+    @app.get("/incidents/<incident_id>/timeline")
+    def incident_timeline(incident_id: str) -> tuple[str, int]:
+        incident_result = call("GET", f"/incidents/{incident_id}")
+        if incident_result.status == 404:
+            return render_template("not_found.html", incident_id=incident_id), 404
+        timeline_result = call("GET", f"/incidents/{incident_id}/timeline")
+        if timeline_result.status == 404:
+            return render_template("not_found.html", incident_id=incident_id), 404
+        return render_template(
+            "timeline.html",
+            incident=incident_result.body,
+            timeline=timeline_result.body,
+            event_labels={
+                "INCIDENT_CREATED": "Incident created",
+                "EVIDENCE_ADDED": "Evidence added",
+                "DECISION_RECORDED": "Materiality decision recorded",
+                "DECISION_CORRECTED": "Materiality decision corrected",
+                "FILING_RECORDED": "8-K filing recorded",
+            },
+        ), 200
 
     @app.post("/incidents/<incident_id>/evidence")
     def add_evidence(incident_id: str) -> Response | tuple[str, int]:

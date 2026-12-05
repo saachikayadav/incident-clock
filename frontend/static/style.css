@@ -106,6 +106,7 @@ button.primary, .button.primary { background: var(--accent); border-color: var(-
 .recent a:hover .mono { color: var(--accent); }
 
 .incident-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.timeline-link { margin-left: auto; }
 .badge { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); }
 /* Status colors: red = still open, amber = material and waiting on the 8-K, green = done. */
 .status-open { background: var(--danger-bg); color: var(--danger); }
@@ -123,6 +124,15 @@ button.primary, .button.primary { background: var(--accent); border-color: var(-
 .evidence .summary { white-space: pre-wrap; }
 .evidence-head { display: flex; justify-content: space-between; gap: 8px; }
 .tag { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border); }
+
+.timeline-back { margin: 0 0 12px; }
+.timeline { list-style: none; padding: 0; margin: 24px 0 0; }
+.timeline-event { position: relative; padding-bottom: 12px; }
+.timeline-event:not(:last-child)::after { content: "↓"; display: block; padding: 4px 0; color: var(--accent); font-size: 1.4rem; font-weight: 700; line-height: 1; text-align: center; }
+.timeline-marker { display: none; }
+.timeline-content { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.timeline-content time { display: block; }
+.timeline-content p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .next-step {
   display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between;

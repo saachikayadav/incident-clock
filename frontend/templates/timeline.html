@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import utc_time with context %}
+{% block title %}{{ incident.incidentId }} timeline · IncidentClock{% endblock %}
+{% block content %}
+<p class="timeline-back"><a href="{{ url_for('incident', incident_id=incident.incidentId) }}">← Back to incident</a></p>
+<section class="card">
+  <div class="incident-head">
+    <span class="mono muted">{{ incident.incidentId }}</span>
+    <span class="badge status-{{ incident.status | lower }}">{{ incident.status | replace('_', ' ') }}</span>
+  </div>
+  <h1>{{ incident.title }} · Timeline</h1>
+  <p class="muted">Events are shown in the order they were recorded.</p>
+
+  <ol class="timeline">
+    {% for event in timeline.events %}
+      <li class="timeline-event">
+        <div class="timeline-marker" aria-hidden="true"></div>
+        <div class="timeline-content">
+          <strong>{{ event_labels.get(event.eventType, event.eventType | replace('_', ' ') | title) }}</strong>
+          <time class="muted small" datetime="{{ event.recordedAt }}">{{ utc_time(event.recordedAt) }}</time>
+          {% if event.eventType == 'EVIDENCE_ADDED' %}
+            {% set evidence = incident.evidence | selectattr('evidenceId', 'equalto', event.referenceId) | first | default(none) %}
+            {% if evidence %}
+              <p>{{ evidence.summary }}</p>
+              <p class="muted small">{{ category_label(evidence.category) }} · {{ evidence.evidenceId }}</p>
+            {% else %}
+              <p class="mono muted">{{ event.referenceId }}</p>
+            {% endif %}
+          {% elif event.eventType in ['DECISION_RECORDED', 'DECISION_CORRECTED'] %}
+            {% if incident.currentDecision and incident.currentDecision.decisionId == event.referenceId %}
+              <p>{{ incident.currentDecision.decision | replace('_', ' ') }} — {{ incident.currentDecision.rationale }}</p>
+              <p class="muted small">Decided by {{ incident.currentDecision.decidedBy }} · {{ event.referenceId }}</p>
+            {% else %}
+              <p class="muted small">Historical decision details aren’t returned by the API.</p>
+              <p class="mono muted">{{ event.referenceId }}</p>
+            {% endif %}
+          {% elif event.eventType == 'FILING_RECORDED' and incident.filing and incident.filing.filingId == event.referenceId %}
+            <p>{{ incident.filing.timeliness | replace('_', ' ') }} · accession {{ incident.filing.accessionNumber }}</p>
+            <p class="mono muted">{{ event.referenceId }}</p>
+          {% else %}
+            <p class="mono muted">{{ event.referenceId }}</p>
+          {% endif %}
+        </div>
+      </li>
+    {% else %}
+      <li class="muted">No events have been recorded.</li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="card">
+  <h2>Evidence summary</h2>
+  <dl class="meta">
+    <dt>Technical</dt><dd>{{ timeline.evidenceCounts.technical }}</dd>
+    <dt>Business impact</dt><dd>{{ timeline.evidenceCounts.businessImpact }}</dd>
+    <dt>Legal</dt><dd>{{ timeline.evidenceCounts.legal }}</dd>
+    <dt>Other</dt><dd>{{ timeline.evidenceCounts.other }}</dd>
+    <dt>Discovery to determination</dt>
+    <dd>{% if timeline.discoveryToDeterminationDays is not none %}{{ timeline.discoveryToDeterminationDays }} calendar day{{ '' if timeline.discoveryToDeterminationDays == 1 else 's' }}{% else %}Not determined{% endif %}</dd>
+  </dl>
+</section>
+{% endblock %}

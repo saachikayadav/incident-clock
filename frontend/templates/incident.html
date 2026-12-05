@@ -6,6 +6,7 @@
   <div class="incident-head">
     <span class="mono muted">{{ incident.incidentId }}</span>
     <span class="badge status-{{ incident.status | lower }}">{{ incident.status | replace('_', ' ') }}</span>
+    <a class="button primary timeline-link" href="{{ url_for('incident_timeline', incident_id=incident.incidentId) }}">View timeline</a>
   </div>
   <h1>{{ incident.title }}</h1>
   <p class="description">{{ incident.description }}</p>
