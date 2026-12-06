@@ -195,3 +195,49 @@ def test_own_system_flag_reaches_suite_only_for_own_targets(
     for target, own in ((OWN, True), (TARGET, False)):
         sid = client.post("/test/setup", json={"target_url": target}).json()["session_id"]
         assert client.post("/test/run", json={"session_id": sid}).json()["own"] is own
+
+
+def throttled(retry_after: str | None = None, json_body: bool = False) -> httpx.Response:
+    headers = {"Retry-After": retry_after} if retry_after is not None else {}
+    req = httpx.Request("POST", "https://x")
+    if json_body:
+        return httpx.Response(429, json={"message": "slow down", "source": "system"}, headers=headers, request=req)
+    return httpx.Response(429, text="Too Many Requests", headers=headers, request=req)
+
+
+def test_host_429_during_setup_is_retried(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Phase 4 autograder: a 429 from the target's host was forwarded and failed the whole own-system run."""
+    post, calls = sequence_post([throttled(), throttled(), None])
+    monkeypatch.setattr(httpx, "post", post)
+    r = client.post("/test/setup", json={"target_url": OWN})
+    assert r.status_code == 201 and r.json()["session_id"]
+    assert len(calls) == 3
+
+
+def test_json_429_from_system_is_also_retried(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    post, calls = sequence_post([throttled(json_body=True), None])
+    monkeypatch.setattr(httpx, "post", post)
+    r = client.post("/test/setup", json={"target_url": TARGET})
+    assert r.status_code == 201 and len(calls) == 2
+
+
+def test_retry_after_is_honored_within_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tester import main
+
+    monkeypatch.setattr(main, "SETUP_RETRY_SECONDS", 5.0)
+    assert main._retry_delay(throttled("12")) == 12.0
+    assert main._retry_delay(throttled("1")) == 5.0  # never faster than the default
+    assert main._retry_delay(throttled("3600")) == main.MAX_RETRY_AFTER_SECONDS
+    assert main._retry_delay(throttled("Wed, 21 Oct 2026 07:28:00 GMT")) == 5.0  # HTTP-date form: default
+    assert main._retry_delay(gateway(502)) == 5.0
+
+
+def test_persistent_429_is_communication_error_not_forwarded(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    post, calls = sequence_post([throttled()])
+    monkeypatch.setattr(httpx, "post", post)
+    r = client.post("/test/setup", json={"target_url": TARGET})
+    assert r.status_code == 500
+    assert r.json()["source"] == "communication" and "429" in r.json()["message"]
+    assert len(calls) > 1
