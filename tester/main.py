@@ -21,8 +21,9 @@ coverage.model, as the course interface requires for cross-team reports.
 
 Setup resilience: before POST /test/setup the tester polls the target's public GET /health
 (free hosts sleep), and retries setup while the hosting layer answers 502/503/504 or a
-non-JSON 5xx, all within TESTER_SETUP_TIMEOUT_SECONDS. A JSON error from the system itself is
-forwarded unchanged; a gateway error that persists becomes 500 with source "communication".
+non-JSON 5xx, or anyone answers 429 (honoring Retry-After), all within
+TESTER_SETUP_TIMEOUT_SECONDS. Any other JSON error from the system itself is forwarded unchanged;
+a gateway error or 429 that persists becomes 500 with source "communication".
 """
 
 from __future__ import annotations
@@ -55,6 +56,8 @@ REQUEST_TIMEOUT = float(os.environ.get("TESTER_REQUEST_TIMEOUT_SECONDS", "60"))
 WAKE_POLL_SECONDS = float(os.environ.get("TESTER_WAKE_POLL_SECONDS", "3"))
 SETUP_RETRY_SECONDS = float(os.environ.get("TESTER_SETUP_RETRY_SECONDS", "5"))
 GATEWAY_STATUSES = {502, 503, 504}
+THROTTLE_STATUS = 429  # rate limiting by the host or the target; always transient, always retried
+MAX_RETRY_AFTER_SECONDS = 30.0
 VERSION = (os.environ.get("SERVICE_VERSION") or os.environ.get("RENDER_GIT_COMMIT") or "dev")[:12]
 
 
@@ -231,10 +234,43 @@ def _is_gateway_failure(r: httpx.Response, body: Any) -> bool:
 
     Free hosts (Render, Cloud Run) answer this way while an instance is waking up, restarting
     or redeploying. A JSON error body with a message is the system's own answer and is forwarded.
+    429 is always treated as transient: a rate limit (from the host's edge or the system) is a
+    request to come back later, not a verdict on the session, so forwarding it would fail setup.
     """
+    if r.status_code == THROTTLE_STATUS:
+        return True
     if r.status_code in GATEWAY_STATUSES:
         return not (isinstance(body, dict) and isinstance(body.get("message"), str))
     return r.status_code >= 500 and not isinstance(body, dict)
+
+
+def log_retry(target: str, session_id: str, attempt: int, status: int, delay: float) -> None:
+    """One line per retried setup attempt, so a throttled or sleeping target is visible in the host's logs."""
+    print(
+        json.dumps(
+            {
+                "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
+                "event": "setup_retry",
+                "version": VERSION,
+                "session_id": session_id,
+                "target": target,
+                "attempt": attempt,
+                "status": status,
+                "retry_in_s": round(delay, 2),
+            }
+        ),
+        flush=True,
+    )
+
+
+def _retry_delay(r: httpx.Response) -> float:
+    """Seconds to wait before retrying: Retry-After (delta-seconds form) on a 429, else the default."""
+    if r.status_code == THROTTLE_STATUS:
+        try:
+            return max(SETUP_RETRY_SECONDS, min(MAX_RETRY_AFTER_SECONDS, float(r.headers.get("retry-after", ""))))
+        except ValueError:
+            pass
+    return SETUP_RETRY_SECONDS
 
 
 def _wake_target(target: str, deadline: float) -> None:
@@ -284,16 +320,21 @@ def _prepare_target(target: str, key: str, session_id: str) -> tuple[int, dict[s
             body = None
         if not _is_gateway_failure(r, body):
             break
-        if deadline - time.monotonic() <= SETUP_RETRY_SECONDS:
+        delay = _retry_delay(r)
+        if deadline - time.monotonic() <= delay:
             return 500, {
                 "message": (
-                    f"target hosting layer answered HTTP {r.status_code} without a system error body "
+                    f"target kept answering HTTP 429 (rate limited) on {attempt} attempt(s) over "
+                    f"{SETUP_TIMEOUT:.0f} s; retry the setup later"
+                    if r.status_code == THROTTLE_STATUS
+                    else f"target hosting layer answered HTTP {r.status_code} without a system error body "
                     f"on {attempt} attempt(s) over {SETUP_TIMEOUT:.0f} s; the system service is not "
                     "running (crashed, restarting, redeploying or asleep). Check the host's logs"
                 ),
                 "source": "communication",
             }
-        time.sleep(SETUP_RETRY_SECONDS)
+        log_retry(target, session_id, attempt, r.status_code, delay)
+        time.sleep(delay)
     if r.status_code == 201:
         if isinstance(body, dict) and body.get("session_id") == session_id:
             return 201, {}
