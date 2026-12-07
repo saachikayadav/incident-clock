@@ -102,6 +102,12 @@ class Store:
 
     # ---- incidents -------------------------------------------------------
 
+    def count_incidents(self) -> int:
+        with self.pool.connection() as conn:
+            row = conn.execute("SELECT count(*) AS count FROM incidents").fetchone()
+        assert row is not None
+        return int(row["count"])
+
     def create_incident(self, inc: IncidentInput) -> dict[str, Any]:
         with self.pool.connection() as conn, conn.transaction():
             row = conn.execute(

@@ -51,6 +51,7 @@ AC-13 fixes whole calendar days). AC-08's history step is checked through the ti
 | Operation | Status |
 |---|---|
 | `GET /health` | implemented (no key) |
+| `GET /incidents` | implemented; returns `{count}` for AC-02/AC-16 |
 | `POST /incidents` | implemented |
 | `GET /incidents/{incidentId}` | implemented (`currentDecision`, `filing`) |
 | `POST /incidents/{incidentId}/decisions` | implemented (Phase 4) |

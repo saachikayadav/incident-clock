@@ -35,6 +35,19 @@ paths:
               schema: {$ref: '#/components/schemas/StatusMessage'}
 
   /incidents:
+    get:
+      operationId: getIncidentCount
+      summary: Returns the number of incidents.
+      description: Returns the current incident count for AC-02 and AC-16 checks.
+      x-requirements: [REQ-02, REQ-14]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IncidentCount'}
+              example: {count: 3}
+        '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       operationId: createIncident
       summary: Creates a new cybersecurity incident.
@@ -288,6 +301,12 @@ components:
       properties:
         incidentId: {type: string}
         status: {$ref: '#/components/schemas/IncidentStatus'}
+
+    IncidentCount:
+      type: object
+      required: [count]
+      properties:
+        count: {type: integer, minimum: 0}
 
     Evidence:
       type: object
