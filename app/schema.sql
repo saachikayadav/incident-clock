@@ -1,7 +1,8 @@
 -- IncidentClock persistent schema (Phase 5).
--- Append-only: rows are never updated or deleted by the application (REQ-07).
--- Row-level triggers reject UPDATE/DELETE; POST /reset uses TRUNCATE, which does
--- not fire row triggers (REQ-14 test reset is the only sanctioned removal).
+-- Incident-domain rows are append-only (REQ-07). User and membership rows may be
+-- updated as needed for account and access administration. Row-level triggers on
+-- incident-domain tables reject UPDATE/DELETE; POST /reset uses TRUNCATE, which does
+-- not fire row triggers (REQ-14 test reset is the only sanctioned incident-data removal).
 -- Incident status is NOT stored: it is derived from the current decision and
 -- filing (Phase 2, Q3.3). Decisions and filings were added in Phase 4; corrections
 -- (decisions with corrects_seq) and the timeline read path in Phase 5.
@@ -17,6 +18,29 @@ CREATE TABLE IF NOT EXISTS incidents (
     reporter_name  TEXT        NOT NULL,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
+
+-- Basic local accounts. Store a password hash produced by the authentication layer,
+-- never a plaintext password. Email uniqueness is case-insensitive.
+CREATE TABLE IF NOT EXISTS users (
+    seq            BIGSERIAL PRIMARY KEY,
+    user_id        TEXT GENERATED ALWAYS AS (
+                       'USR-' || CASE WHEN seq < 1000 THEN lpad(seq::text, 3, '0') ELSE seq::text END
+                   ) STORED UNIQUE,
+    email          TEXT        NOT NULL,
+    password_hash  TEXT        NOT NULL,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uq ON users (lower(email));
+
+-- Many-to-many access: users can access several incidents, and incidents can be shared.
+-- The pair is unique so an account has only one membership record per incident.
+CREATE TABLE IF NOT EXISTS incident_users (
+    incident_seq   BIGINT      NOT NULL REFERENCES incidents (seq),
+    user_seq       BIGINT      NOT NULL REFERENCES users (seq),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (incident_seq, user_seq)
+);
+CREATE INDEX IF NOT EXISTS incident_users_user_idx ON incident_users (user_seq, incident_seq);
 
 CREATE TABLE IF NOT EXISTS evidence (
     seq            BIGSERIAL PRIMARY KEY,

@@ -10,3 +10,4 @@ reports/
 .pytest_cache/
 frontend/dummy-incident-preview.html
 frontend/sign-in-preview.html
+features-to-add.md
