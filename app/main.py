@@ -197,9 +197,22 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=201, content={"incidentId": row["incident_id"], "status": "OPEN"})
 
     @app.get("/incidents")
-    async def get_incident_count() -> JSONResponse:
-        count = await run_in_threadpool(store.count_incidents)
-        return JSONResponse(content={"count": count})
+    async def list_incidents() -> JSONResponse:
+        incidents = await run_in_threadpool(store.list_incidents)
+        return JSONResponse(
+            content={
+                "count": len(incidents),
+                "incidents": [
+                    {
+                        "incidentId": incident["incident_id"],
+                        "title": incident["title"],
+                        "discoveredAt": to_utc(incident["discovered_at"]),
+                        "status": incident["status"],
+                    }
+                    for incident in incidents
+                ],
+            }
+        )
 
     @app.get("/incidents/{incidentId}")
     async def get_incident(incidentId: str) -> JSONResponse:

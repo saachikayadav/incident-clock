@@ -36,17 +36,20 @@ paths:
 
   /incidents:
     get:
-      operationId: getIncidentCount
-      summary: Returns the number of incidents.
-      description: Returns the current incident count for AC-02 and AC-16 checks.
+      operationId: listIncidents
+      summary: Lists incidents with summary fields.
+      description: Returns incident summaries and their count for AC-02 and AC-16 checks.
       x-requirements: [REQ-02, REQ-14]
       responses:
         '200':
           description: OK
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/IncidentCount'}
-              example: {count: 3}
+              schema: {$ref: '#/components/schemas/IncidentList'}
+              example:
+                count: 1
+                incidents:
+                  - {incidentId: INC-001, title: Order system ransomware, discoveredAt: '2026-09-21T18:30:00Z', status: OPEN}
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       operationId: createIncident
@@ -302,11 +305,21 @@ components:
         incidentId: {type: string}
         status: {$ref: '#/components/schemas/IncidentStatus'}
 
-    IncidentCount:
+    IncidentSummary:
       type: object
-      required: [count]
+      required: [incidentId, title, discoveredAt, status]
+      properties:
+        incidentId: {type: string}
+        title: {type: string}
+        discoveredAt: {$ref: '#/components/schemas/UtcDateTime'}
+        status: {$ref: '#/components/schemas/IncidentStatus'}
+
+    IncidentList:
+      type: object
+      required: [count, incidents]
       properties:
         count: {type: integer, minimum: 0}
+        incidents: {type: array, items: {$ref: '#/components/schemas/IncidentSummary'}}
 
     Evidence:
       type: object

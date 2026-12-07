@@ -102,11 +102,37 @@ class Store:
 
     # ---- incidents -------------------------------------------------------
 
-    def count_incidents(self) -> int:
+    def list_incidents(self) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
-            row = conn.execute("SELECT count(*) AS count FROM incidents").fetchone()
-        assert row is not None
-        return int(row["count"])
+            rows = conn.execute(
+                """
+                SELECT i.incident_id, i.title, i.discovered_at,
+                       d.decision AS current_decision,
+                       (f.incident_seq IS NOT NULL) AS is_filed
+                FROM incidents i
+                LEFT JOIN LATERAL (
+                    SELECT d.decision
+                    FROM decisions d
+                    WHERE d.incident_seq = i.seq
+                      AND NOT EXISTS (
+                          SELECT 1 FROM decisions c WHERE c.corrects_seq = d.seq
+                      )
+                    ORDER BY d.seq DESC
+                    LIMIT 1
+                ) d ON TRUE
+                LEFT JOIN filings f ON f.incident_seq = i.seq
+                ORDER BY i.seq DESC
+                """
+            ).fetchall()
+        return [
+            {
+                "incident_id": row["incident_id"],
+                "title": row["title"],
+                "discovered_at": row["discovered_at"],
+                "status": status_of(row["current_decision"], row["is_filed"]),
+            }
+            for row in rows
+        ]
 
     def create_incident(self, inc: IncidentInput) -> dict[str, Any]:
         with self.pool.connection() as conn, conn.transaction():
