@@ -19,7 +19,7 @@ from psycopg_pool import ConnectionPool
 from .validation import CorrectionInput, DecisionInput, EvidenceInput, FilingInput, IncidentInput
 
 _SCHEMA_LOCK_ID = 74210931  # arbitrary constant for pg_advisory_xact_lock
-_PROJECT_TABLES = "filings, decision_evidence, decisions, events, evidence, incidents"
+_PROJECT_TABLES = "filings, decision_evidence, decisions, events, evidence, incident_users, incidents"
 
 
 class StateConflict(Exception):
