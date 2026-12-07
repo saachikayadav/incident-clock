@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import text_field, datetime_field, form_error, field_error, utc_time with context %}
+{% from "_macros.html" import text_field, datetime_field, form_error, field_error, utc_time, csrf_field with context %}
 {% block title %}{{ incident.incidentId }} · IncidentClock{% endblock %}
 {% block content %}
 <section class="card">
@@ -40,6 +40,7 @@
     <form method="post"
       action="{% if incident.currentDecision %}{{ url_for('record_correction', incident_id=incident.incidentId) }}{% else %}{{ url_for('record_decision', incident_id=incident.incidentId) }}{% endif %}"
       novalidate>
+      {{ csrf_field() }}
       {% if incident.currentDecision %}
         <input type="hidden" name="correctsDecisionId" value="{{ form.get('correctsDecisionId', incident.currentDecision.decisionId) }}">
       {% endif %}
@@ -104,6 +105,7 @@
     <p class="muted small">This records the filing in IncidentClock; it does not submit it to the SEC.</p>
     {{ form_error(filing_errors) }}
     <form method="post" action="{{ url_for('record_filing', incident_id=incident.incidentId) }}" novalidate>
+      {{ csrf_field() }}
       {{ datetime_field('filedAt', 'Filed at', filing_form, filing_errors, 'The filing time, plus its UTC offset.') }}
       {{ text_field('accessionNumber', 'SEC accession number', filing_form, filing_errors, 100) }}
       <button type="submit" class="primary">Record filing</button>
@@ -144,6 +146,7 @@
     <p class="muted small">Records are permanent and cannot be edited after they are saved.</p>
     {{ form_error(errors) }}
     <form method="post" action="{{ url_for('add_evidence', incident_id=incident.incidentId) }}" novalidate>
+      {{ csrf_field() }}
       <label for="category">Category</label>
       <select id="category" name="category" required
         {% if errors.get('category') %}aria-invalid="true" aria-describedby="category-error"{% endif %}>

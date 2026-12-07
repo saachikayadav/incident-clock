@@ -117,14 +117,16 @@ The backend runs in the background, so one terminal is enough: start the API wit
 |---|---|---|---|
 | `API_KEY` | yes | - | The API's key (same value the API was started with); sent as `X-API-Key` |
 | `INCIDENT_API_URL` | no | `http://127.0.0.1:8000` | API base URL; must be `https://` unless it is localhost (REQ-13) |
-| `FLASK_SECRET_KEY` | no | random per start | Signs the session cookie; without it, "Recent incidents" clears on restart |
+| `FLASK_SECRET_KEY` | no | random per start | Signs the session cookie; without it, sessions clear on restart |
+| `FRONTEND_PASSWORD_HASH` | no | unset | Enables the shared frontend login when set; unset means the app remains open |
 | `FRONTEND_PORT` | no | `5001` | Port for the frontend (5000 is taken by AirPlay on macOS) |
 
 Notes:
 
 - `python frontend/app.py` starts Flask's development server with debug on. It is for
   local use only. Render runs it with gunicorn instead (see `render.yaml`).
-- The deployed frontend has no login: anyone with its URL can create incidents through it.
+- `/login` is available for preview. Until `FRONTEND_PASSWORD_HASH` is set in the frontend service environment, access control stays disabled and the app remains open.
+- Generate the password hash locally with `python -c 'from getpass import getpass; from werkzeug.security import generate_password_hash; print(generate_password_hash(getpass()))'`; add the output as `FRONTEND_PASSWORD_HASH` in the frontend service environment. Never commit the hash or password.
 - Times are entered as local time plus an explicit UTC offset (the API refuses timestamps
   without one) and shown in UTC with Eastern Time in parentheses.
 - The API has no list operation, so "Recent incidents" holds only the incidents this
@@ -226,8 +228,7 @@ events. Bodies and `X-API-Key` are never logged. Every response carries `X-Reque
 - Deadlines are supported for determinations 2023-01-01..2027-12-20 (holiday list range, ISSUE-17).
 - Free plan: 15-minute idle spin-down (~60 s cold start). The free database expires 30 days after
   creation; it expired 2026-11-17, was recreated empty on 2026-11-19, and expires again around 2026-12-19.
-- The web frontend has no timeline screen and no login
-  (anyone with its URL can create incidents).
+- Frontend login is optional until `FRONTEND_PASSWORD_HASH` is configured; without it, anyone with the URL can create incidents.
 - One test session per system; concurrent runs reset each other's data (docs/spec-issues.md ISSUE-12).
 - AC-02's "count unchanged" check cannot run: contract v1.0 has no list operation (ISSUE-01).
 

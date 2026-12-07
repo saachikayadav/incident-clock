@@ -9,10 +9,19 @@
 <body>
   <header class="topbar">
     <a class="brand" href="{{ url_for('home') }}">IncidentClock</a>
-    <form class="open-form" action="{{ url_for('open_incident') }}" method="get">
-      <input name="id" placeholder="Find incident by ID, e.g. INC-001" aria-label="Incident ID" autocomplete="off">
-      <button type="submit">Find</button>
-    </form>
+    {% if not auth_enabled or authenticated %}
+      <form class="open-form" action="{{ url_for('open_incident') }}" method="get">
+        <input name="id" placeholder="Find incident by ID, e.g. INC-001" aria-label="Incident ID" autocomplete="off">
+        <button type="submit">Find</button>
+      </form>
+    {% endif %}
+    {% if auth_enabled and authenticated %}
+      {% from "_macros.html" import csrf_field %}
+      <form action="{{ url_for('logout') }}" method="post">
+        {{ csrf_field() }}
+        <button type="submit">Log out</button>
+      </form>
+    {% endif %}
   </header>
   <main>
     {% with messages = get_flashed_messages() %}

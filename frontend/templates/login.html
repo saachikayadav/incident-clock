@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Log in · IncidentClock{% endblock %}
+{% block content %}
+<section class="card login-card">
+  <h1>Log in to IncidentClock</h1>
+  {% if auth_enabled %}
+    <p class="muted">Enter the shared team password to continue.</p>
+    <form method="post" action="{{ url_for('login') }}">
+      {{ csrf_field() }}
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+      <button type="submit" class="primary">Log in</button>
+    </form>
+  {% else %}
+    <p class="alert">Frontend access control isn’t configured yet. The app is currently open.</p>
+    <p class="muted small">Set <code>FRONTEND_PASSWORD_HASH</code> in the frontend service environment to enable password login.</p>
+  {% endif %}
+</section>
+{% endblock %}

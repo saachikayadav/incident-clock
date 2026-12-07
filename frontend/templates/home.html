@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import text_field, datetime_field, form_error with context %}
+{% from "_macros.html" import text_field, datetime_field, form_error, csrf_field with context %}
 {% block content %}
 <div class="health health-{{ health }}">
   API {{ {'ok': 'connected', 'degraded': 'up, database unavailable', 'down': 'unreachable'}[health] }}
@@ -10,6 +10,7 @@
     <h1>Report an incident</h1>
     {{ form_error(errors) }}
     <form method="post" action="{{ url_for('create_incident') }}" novalidate>
+      {{ csrf_field() }}
       {{ text_field('title', 'Title', form, errors, 200) }}
       {{ text_field('description', 'Description', form, errors, 5000, multiline=true) }}
       {{ datetime_field('discoveredAt', 'Discovered at', form, errors, 'Local time where it happened, plus its UTC offset. Can’t be in the future.') }}

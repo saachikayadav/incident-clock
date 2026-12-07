@@ -2,6 +2,10 @@
   {% if errors.get(name) %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
 {%- endmacro %}
 
+{% macro csrf_field() -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
 {% macro form_error(errors) -%}
   {% if errors.get('_form') %}<p class="alert">{{ errors['_form'] }}</p>{% endif %}
 {%- endmacro %}

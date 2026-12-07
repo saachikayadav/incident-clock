@@ -16,12 +16,14 @@ import os
 import re
 import secrets
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
 from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.security import check_password_hash
 from werkzeug.wrappers import Response
 
 EVIDENCE_CATEGORIES = {
@@ -110,7 +112,26 @@ def create_app(
     app = Flask(__name__)
     # A random fallback only means sessions (recent incidents) reset on restart.
     app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+    password_hash = os.environ.get("FRONTEND_PASSWORD_HASH", "")
+    app.config.update(
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=(parsed.scheme == "https" and parsed.host not in LOCAL_HOSTS),
+    )
+    CSRFProtect(app)
     client = httpx.Client(base_url=api_url, headers={"X-API-Key": api_key}, timeout=10.0, transport=transport)
+
+    @app.errorhandler(CSRFError)
+    def _csrf_error(_: CSRFError) -> tuple[str, int]:
+        message = "This form expired or was invalid. Reload the page and try again."
+        return render_template("error.html", message=message), 400
+
+    @app.before_request
+    def require_login() -> Response | None:
+        if not password_hash or request.endpoint in {"login", "static"} or session.get("authenticated"):
+            return None
+        return redirect(url_for("login"))
 
     def call(method: str, path: str, payload: dict[str, Any] | None = None) -> ApiResult:
         try:
@@ -179,13 +200,39 @@ def create_app(
 
     @app.context_processor
     def _globals() -> dict[str, Any]:
-        return {"category_label": lambda c: EVIDENCE_CATEGORIES.get(c, c), "utc_offsets": UTC_OFFSETS}
+        return {
+            "category_label": lambda c: EVIDENCE_CATEGORIES.get(c, c),
+            "utc_offsets": UTC_OFFSETS,
+            "auth_enabled": bool(password_hash),
+            "authenticated": bool(session.get("authenticated")),
+        }
 
     app.add_template_filter(format_utc, "utc")
 
     @app.get("/")
     def home() -> tuple[str, int]:
         return render_home({}, {})
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login() -> Response | tuple[str, int]:
+        if not password_hash:
+            return render_template("login.html", auth_enabled=False), 200
+        if session.get("authenticated"):
+            return redirect(url_for("home"))
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            if check_password_hash(password_hash, password):
+                session.clear()
+                session["authenticated"] = True
+                session.permanent = True
+                return redirect(url_for("home"))
+            flash("Password not recognized.")
+        return render_template("login.html", auth_enabled=True)
+
+    @app.post("/logout")
+    def logout() -> Response:
+        session.clear()
+        return redirect(url_for("login"))
 
     @app.post("/incidents")
     def create_incident() -> Response | tuple[str, int]:
