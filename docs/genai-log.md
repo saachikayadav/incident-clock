@@ -92,3 +92,18 @@ materiality decisions (AC-07).
 Mutation checks (each injected, suite run, code restored): day 0 counted as day 1 → 19 failures; UTC date
 instead of ET → 4; holidays ignored → 5; no 409 while MATERIAL_PENDING_FILING → 1; application
 evidence-ownership check removed → 1 (the database foreign key still rejected it, surfacing as a 500).
+
+## Phase 6 documentation pass (2026-12-09)
+
+Tool: Claude (Anthropic) coding agent, run at the request of a team member (NavG-24). Task: read the repository at
+`a41e37a` and draft Phase 6 engineering records (`docs/runbook.md`, `docs/resource-limits.md`,
+`docs/reliability.md`, `docs/security.md`, `docs/phase6-index.md`) and fix stale README statements. No application
+or test code was changed. The agent had no package-registry access, so it could not run the contract suite or
+`mypy`; no new test results were produced. Render limit values came from a web search of Render's documentation and
+are marked for re-verification. The Phase 5 entry for this log is still missing (to be written by the teammate who
+used the tool in Phase 5).
+
+| # | What was wrong / at risk | How it was caught | Fix / evidence |
+|---|---|---|---|
+| C17 | README said the API has no list operation and that AC-02's count check cannot run, but `a41e37a` added `GET /incidents` | Read the contract diff since `f412b60` | README lines corrected; the remaining mismatch (contract still labeled v1.0, AC-02 test still skipped) is recorded in `docs/phase6-index.md` §3 instead of being hidden |
+| C18 | A draft of the resource-limit text could have presented Render behavior at quota exhaustion as fact | Sources were search snippets, not the full pages | Values labeled by source; unverified behavior marked **unverified** or **unknown** |

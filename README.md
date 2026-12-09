@@ -130,7 +130,7 @@ Notes:
 - Generate the password hash locally with `python -c 'from getpass import getpass; from werkzeug.security import generate_password_hash; print(generate_password_hash(getpass()))'`; add the output as `FRONTEND_PASSWORD_HASH` in the frontend service environment. Never commit the hash or password.
 - Times are entered as local time plus an explicit UTC offset (the API refuses timestamps
   without one) and shown in UTC with Eastern Time in parentheses.
-- The API has no list operation, so "Recent incidents" holds only the incidents this
+- The frontend does not use `GET /incidents`, so "Recent incidents" holds only the incidents this
   browser created or opened. It lives in a browser cookie, so after `POST /reset` it can
   still list IDs that no longer exist.
 - If the page shows **API unreachable**, check that the API is running and that
@@ -231,6 +231,13 @@ events. Bodies and `X-API-Key` are never logged. Every response carries `X-Reque
   creation; it expired 2026-11-17, was recreated empty on 2026-11-19, and expires again around 2026-12-19.
 - Frontend login is optional until `FRONTEND_PASSWORD_HASH` is configured; without it, anyone with the URL can create incidents.
 - One test session per system; concurrent runs reset each other's data (docs/spec-issues.md ISSUE-12).
-- AC-02's "count unchanged" check cannot run: contract v1.0 has no list operation (ISSUE-01).
+- `GET /incidents` (summaries and `count`, added 2026-12-07 for AC-02/AC-16 counts, ISSUE-01) is an
+  extension that `openapi/contract.yaml` still labels v1.0 and that the pod has not agreed. The AC-02
+  "count unchanged" test still ends in an unconditional `pytest.skip`, so that check is not yet exercised.
+
+Phase 6 engineering records: `docs/runbook.md` (deploy, health, metrics, recovery),
+`docs/resource-limits.md` (limits and behavior at each), `docs/reliability.md` (FMEA, fault tree),
+`docs/security.md` (threat model, controls, residual risk), `docs/phase6-index.md` (requirement status,
+gaps, artifact index, compliance map).
 
 Full list: docs/spec-issues.md, `docs/phase3-report.md` and `docs/phase4-report.md` (Q7.2).
