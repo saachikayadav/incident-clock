@@ -166,7 +166,11 @@ paths:
       - name: as_of
         in: query
         required: false
-        description: Evaluation time for repeatable testing (RFC 3339 with offset).
+        description: >-
+          Evaluation time for repeatable testing (RFC 3339 with offset). It changes only the
+          calculation for an incident whose filing is still outstanding (MATERIAL_PENDING_FILING).
+          It does not reconstruct past incident state: an incident that is FILED now is
+          NOT_APPLICABLE for every as_of, including one before its filedAt.
         schema: {type: string, format: date-time}
     get:
       operationId: getDeadlineStatus
@@ -430,6 +434,11 @@ components:
 
     DeadlineStatus:
       type: object
+      description: >-
+        PENDING / OVERDUE only while the incident is MATERIAL_PENDING_FILING. For OPEN,
+        NOT_MATERIAL and FILED incidents: status NOT_APPLICABLE, deadline null, businessDays 0.
+        A FILED incident never reports OVERDUE here; its original deadline stays on
+        Incident.currentDecision.deadline and its ON_TIME / LATE result on Incident.filing.
       required: [status, deadline, businessDays]
       properties:
         status: {type: string, enum: [NOT_APPLICABLE, PENDING, OVERDUE]}

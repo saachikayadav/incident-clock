@@ -355,6 +355,8 @@ def create_app() -> FastAPI:
         seq = await require_incident(incidentId)
         moment = parse_as_of(as_of) or datetime.now(UTC)
         state = await run_in_threadpool(store.incident_state, seq)
+        # Only an outstanding filing has a live deadline. FILED (and OPEN / NOT_MATERIAL) is
+        # NOT_APPLICABLE for any as_of: as_of is not used to rebuild past state (ISSUE-22).
         due = None
         if state["status"] == "MATERIAL_PENDING_FILING":
             due = state["current_decision"]["deadline"]

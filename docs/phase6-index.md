@@ -51,7 +51,7 @@ runs use the 166 non-provisional tests. These counts predate the commits after 2
 | Frontend open until `FRONTEND_PASSWORD_HASH` is set; no per-user accounts | Security T8 | Anyone with the URL can create incidents | Set the variable in Render, confirm `/login` works; finish the `users` schema |
 | Deadlines supported only to 2027-12-20 | REQ-09 | Later determinations are unsupported | Extend the holiday fixture and its unit-test cross-check |
 | Free database expires monthly (next about 2026-12-19) | REQ-15 | Data loss | See `docs/runbook.md` §4 and `docs/reliability.md` Q7.3 |
-| Cross-team divergences: Saturday filing after a Friday deadline (we count 1 business day late, Team 11 expects 0), NOT_APPLICABLE after filing, timeline day-count unit, error-priority order | REQ-10, REQ-12, REQ-14 | Cross-team test results differ from ours | ISSUE-19, 22, 25 in `docs/spec-issues.md`; pod decision needed |
+| Cross-team divergences: Saturday filing after a Friday deadline (we count 1 business day late, Team 11 expects 0), NOT_APPLICABLE after filing and `as_of` semantics (proposed for v1.1, ISSUE-22), timeline day-count unit, error-priority order | REQ-10, REQ-12, REQ-14 | Cross-team test results differ from ours | ISSUE-19, 22, 25 in `docs/spec-issues.md`; pod decision needed |
 | Phase 5 entry missing from `docs/genai-log.md` | GenAI record | Incomplete disclosure | Added in this change set (§7) |
 
 Scope changes since Phase 2 reported to the course: **[TEAM]** list them, or state none.

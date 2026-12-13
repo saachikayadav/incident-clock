@@ -189,6 +189,40 @@ def test_ac11_filed_incident_deadline_status_not_applicable(api: httpx.Client) -
     assert _status(api, incident_id, "2025-10-20T12:00:00Z")["status"] == "NOT_APPLICABLE"
 
 
+@pytest.mark.provisional
+@pytest.mark.parametrize(
+    ("filing", "timeliness", "days_late"),
+    [("onTimeFiling", "ON_TIME", 0), ("lateFiling", "LATE", 1)],
+)
+@pytest.mark.parametrize(
+    "as_of",
+    [
+        AC11["overdueAsOf"],  # after the deadline: must not report OVERDUE for a filed incident
+        "2025-10-01T12:00:00-04:00",  # before the filing: as_of does not reconstruct past state
+        None,  # default (now)
+    ],
+)
+def test_issue22_filed_incident_status_fixed_for_any_as_of(
+    api: httpx.Client, filing: str, timeliness: str, days_late: int, as_of: str | None
+) -> None:
+    """ISSUE-22 (v1.1 proposal): once FILED, deadline-status is NOT_APPLICABLE, deadline null,
+    businessDays 0, whatever as_of is. The deadline and ON_TIME/LATE stay on the incident."""
+    incident_id, evidence_id = incident_with_evidence(api)
+    decide(api, incident_id, evidence_id, determinedAt=AC11["determinedAt"])
+    _file(api, incident_id, AC11[filing])
+
+    params = {} if as_of is None else {"as_of": as_of}
+    r = api.get(f"/incidents/{incident_id}/deadline-status", params=params)
+    assert r.status_code == 200, r.text
+    conforms("DeadlineStatus", r.json())
+    assert r.json() == {"status": "NOT_APPLICABLE", "deadline": None, "businessDays": 0}
+
+    got = api.get(f"/incidents/{incident_id}").json()
+    assert got["status"] == "FILED"
+    assert got["currentDecision"]["deadline"] == AC11["deadline"]
+    assert (got["filing"]["timeliness"], got["filing"]["businessDaysLate"]) == (timeliness, days_late)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
