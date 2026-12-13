@@ -22,6 +22,10 @@ _SCHEMA_LOCK_ID = 74210931  # arbitrary constant for pg_advisory_xact_lock
 _PROJECT_TABLES = "filings, decision_evidence, decisions, events, evidence, incident_users, incidents"
 
 
+class FilingBeforeDetermination(Exception):
+    """filedAt is earlier than the current decision's determinedAt (ISSUE-18, 400)."""
+
+
 class StateConflict(Exception):
     """The operation is not allowed in the incident's current status (REQ-08, 409)."""
 
@@ -332,6 +336,8 @@ class Store:
                     f"incident is {state['status']}; a filing requires MATERIAL_PENDING_FILING",
                 )
             current = state["current_decision"]
+            if fil.filed_at < current["determined_at"]:
+                raise FilingBeforeDetermination()
             when, late = timeliness(current["deadline"])
             row = conn.execute(
                 """

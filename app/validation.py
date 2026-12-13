@@ -186,9 +186,11 @@ def validate_correction(
 
 
 def validate_filing(data: dict[str, Any], now: datetime | None = None) -> FilingInput:
-    """REQ-11 field rules. The contract states no future/order rule for filedAt (ISSUE-18)."""
+    """REQ-11 field rules. filedAt must not be in the future; the rule that it must not be
+    before the current decision's determinedAt needs the stored state and is checked in
+    Store.record_filing (ISSUE-18, pod agreement 2026-12-13)."""
     now = now or datetime.now(UTC)
-    filed_at = _timestamp(data, "filedAt", now=now, allow_future=True)
+    filed_at = _timestamp(data, "filedAt", now=now, allow_future=False)
     accession_number = _text(data, "accessionNumber")
     return FilingInput(filed_at, accession_number)
 

@@ -402,6 +402,10 @@ components:
 
     FilingCreate:
       type: object
+      description: >-
+        filedAt must not be in the future and must not be earlier than the current decision's
+        determinedAt; either violation is 400 INVALID_FILED_AT and nothing is stored. The state
+        rule (409 unless MATERIAL_PENDING_FILING) is checked before the determinedAt ordering.
       required: [filedAt, accessionNumber]
       properties:
         filedAt: {type: string, format: date-time}

@@ -228,6 +228,8 @@ def test_issue22_filed_incident_status_fixed_for_any_as_of(
     [
         {"filedAt": "2025-10-03T16:00:00"},
         {"filedAt": None},
+        {"filedAt": "2025-09-29T09:59:59-04:00"},  # before determinedAt (ISSUE-18)
+        {"filedAt": "2999-01-01T00:00:00Z"},  # future (ISSUE-18)
         {"accessionNumber": ""},
         {"accessionNumber": 1234},
     ],

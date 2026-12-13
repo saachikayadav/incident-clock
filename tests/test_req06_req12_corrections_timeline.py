@@ -33,6 +33,9 @@ from conftest import (
 AC11: dict[str, Any] = FIXTURES_P4["AC11"]
 LATER = "2025-10-10T10:00:00-04:00"  # deadline 2025-10-17
 EARLIER = "2025-10-01T10:00:00-04:00"  # deadline 2025-10-07
+# Filed Tue 10-14, after the LATER determination: LATE against the original 10-03 deadline,
+# ON_TIME against the corrected 10-17 one. A filing may not precede determinedAt (ISSUE-18).
+AFTER_CORRECTION_FILING = {"filedAt": "2025-10-14T11:00:00-04:00", "accessionNumber": "0000000000-25-000103"}
 
 
 def correction_body(
@@ -120,12 +123,22 @@ def test_req06_corrected_deadline_drives_deadline_status(api: httpx.Client) -> N
 
 
 def test_req06_filing_after_correction_is_judged_against_corrected_deadline(api: httpx.Client) -> None:
-    """AC-11's late filing (Mon 10-06) is LATE against 10-03 but ON_TIME against the corrected 10-17."""
+    """A filing on Tue 10-14 is LATE against 10-03 but ON_TIME against the corrected 10-17."""
     incident_id, evidence_id, first = material(api)
     correct(api, incident_id, correction_body([evidence_id], first, determinedAt=LATER))
-    r = api.post(f"/incidents/{incident_id}/filing", json=AC11["lateFiling"])
+    r = api.post(f"/incidents/{incident_id}/filing", json=AFTER_CORRECTION_FILING)
     assert r.status_code == 201, r.text
     assert (r.json()["timeliness"], r.json()["businessDaysLate"]) == ("ON_TIME", 0)
+
+
+def test_req11_filing_before_corrected_determination_400_not_stored(api: httpx.Client) -> None:
+    """ISSUE-18 (pod rule): filedAt earlier than the current decision's determinedAt is 400."""
+    incident_id, evidence_id, first = material(api)
+    correct(api, incident_id, correction_body([evidence_id], first, determinedAt=LATER))
+    before = snapshot(api, incident_id)
+    body = assert_error(api.post(f"/incidents/{incident_id}/filing", json=AC11["lateFiling"]), 400)
+    assert body["error"] == "INVALID_FILED_AT"
+    assert snapshot(api, incident_id) == before
 
 
 def test_ac08_correction_keeps_old_decision_in_history(api: httpx.Client) -> None:
@@ -272,7 +285,7 @@ def test_ac12_five_events_in_recorded_order(api: httpx.Client) -> None:
     with the contract's labels."""
     incident_id, evidence_id, first = material(api)
     second = correct(api, incident_id, correction_body([evidence_id], first, determinedAt=LATER))
-    r = api.post(f"/incidents/{incident_id}/filing", json=AC11["onTimeFiling"])
+    r = api.post(f"/incidents/{incident_id}/filing", json=AFTER_CORRECTION_FILING)
     assert r.status_code == 201, r.text
     events = timeline(api, incident_id)["events"]
     assert [(e["eventType"], e["referenceId"]) for e in events] == [
@@ -314,7 +327,7 @@ def test_req12_full_lifecycle_events_in_recorded_order(api: httpx.Client) -> Non
     incident_id, ev1, first = material(api)
     ev2 = add_evidence(api, incident_id, **FIXTURES["businessImpactEvidence"])
     second = correct(api, incident_id, correction_body([ev1, ev2], first, determinedAt=LATER))
-    r = api.post(f"/incidents/{incident_id}/filing", json=AC11["lateFiling"])
+    r = api.post(f"/incidents/{incident_id}/filing", json=AFTER_CORRECTION_FILING)
     assert r.status_code == 201, r.text
     ev3 = add_evidence(api, incident_id, category="LEGAL", summary="Counsel memo.", source="Counsel")
 

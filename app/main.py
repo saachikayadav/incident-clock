@@ -38,7 +38,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import coverage_session, deadline, logs
 from .config import load_settings
-from .db import StateConflict, Store, UnknownDecision, UnknownEvidence, status_of
+from .db import FilingBeforeDetermination, StateConflict, Store, UnknownDecision, UnknownEvidence, status_of
 from .docs_page import DOCS_HTML
 from .errors import ApiError, error_response, invalid, not_found
 from .validation import (
@@ -379,6 +379,8 @@ def create_app() -> FastAPI:
 
         try:
             row = await run_in_threadpool(store.record_filing, seq, fil, timeliness)
+        except FilingBeforeDetermination:
+            raise invalid("filedAt", "must not be before the current decision's determinedAt") from None
         except StateConflict as exc:
             raise ApiError(409, "STATE_CONFLICT", exc.message) from None
         return JSONResponse(
